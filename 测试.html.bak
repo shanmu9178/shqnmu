@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#FFD84D" />
+<title>身份的确认</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --y1: #FFE066;
+    --y2: #FFC800;
+    --y3: #FFA800;
+    --cream: #FFF9E8;
+    --ink: #4A3B00;
+    --ink2: #9A8420;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+                 "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: #FFFDF6;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ============ 屏幕容器 ============ */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255,236,170,.75) 0%, transparent 42%),
+      radial-gradient(circle at 88% 92%, rgba(255,236,170,.75) 0%, transparent 42%),
+      #FFFDF6;
+  }
+  .screen.active { display: flex; }
+  .screen > * { margin-block: auto; }
+
+  /* ============ 第一屏：身份确认 ============ */
+  .gate-card {
+    position: relative;
+    width: min(400px, 100%);
+    background: #fff;
+    border: 2px solid #FFEBB0;
+    border-radius: 28px;
+    padding: 34px 26px 24px;
+    text-align: center;
+    box-shadow: 0 20px 50px -12px rgba(255,190,0,.45),
+                0 0 0 8px rgba(255,236,170,.35);
+  }
+
+  .gate-icon {
+    font-size: 44px;
+    line-height: 1;
+    animation: bob 2.6s ease-in-out infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    50%      { transform: translateY(-8px) rotate(4deg); }
+  }
+
+  .gate-title {
+    margin: 12px 0 16px;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-indent: .12em;
+    background: linear-gradient(180deg, #FFCC22 0%, #FF9500 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .gate-q {
+    font-size: 15px;
+    line-height: 1.7;
+    color: #6B5A10;
+  }
+
+  .gate-example {
+    margin: 8px 0 22px;
+    font-size: 13px;
+    color: #B5A45A;
+  }
+
+  #gateInput {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid #FFEBB0;
+    border-radius: 16px;
+    background: #FFFDF5;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--ink);
+    text-align: center;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  #gateInput::placeholder { color: #CFC08A; }
+  #gateInput:focus {
+    border-color: var(--y2);
+    box-shadow: 0 0 0 4px rgba(255,200,0,.2);
+  }
+
+  .btn-main {
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #FFE066 0%, #FFB300 100%);
+    color: #4A3B00;
+    font-size: 17px;
+    font-weight: 700;
+    font-family: inherit;
+    letter-spacing: .08em;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(255,179,0,.35);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .btn-main:active { transform: translateY(2px) scale(.99); box-shadow: 0 4px 12px rgba(255,179,0,.3); }
+
+  .gate-err {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: #E4572E;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  .gate-card.shake { animation: shake .45s; }
+
+  /* ============ 一级页面 ============ */
+  .floaties {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .floaties span {
+    position: absolute;
+    left: var(--x);
+    bottom: -70px;
+    font-size: calc(26px * var(--s, 1));
+    opacity: 0;
+    animation: floatUp 11s linear infinite;
+    animation-delay: var(--d, 0s);
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(0) rotate(0deg);      opacity: 0; }
+    12%  { opacity: .75; }
+    85%  { opacity: .5; }
+    100% { transform: translateY(-115vh) rotate(35deg); opacity: 0; }
+  }
+
+  .lv1-inner {
+    position: relative;
+    z-index: 2;
+    width: min(560px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 8px 0;
+  }
+
+  .name {
+    font-size: clamp(18px, 4.6vw, 26px);
+    font-weight: 600;
+    letter-spacing: .3em;
+    text-indent: .3em;
+    color: #C79A00;
+    margin-bottom: 6px;
+  }
+
+  .big {
+    font-size: clamp(44px, 13.5vw, 92px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: .05em;
+    padding-right: .05em;
+    background: linear-gradient(180deg, #FFE066 0%, #FFA000 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+        color: transparent;
+    animation: glow 3s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 6px 14px rgba(255,180,0,.35)); }
+    50%      { filter: drop-shadow(0 10px 26px rgba(255,180,0,.6)); }
+  }
+
+  .cd-wrap {
+    width: min(400px, 100%);
+    margin-top: clamp(24px, 5vh, 48px);
+    padding: 18px 18px 16px;
+    background: #fff;
+    border: 2px solid #FFEBB0;
+    border-radius: 24px;
+    box-shadow: 0 12px 34px -10px rgba(255,193,7,.4);
+  }
+
+  .cd-label {
+    margin-bottom: 12px;
+    font-size: 13px;
+    letter-spacing: .22em;
+    text-indent: .22em;
+    color: #B08A00;
+  }
+
+  .cd-row { display: flex; gap: 8px; width: 100%; }
+
+  .cd-item {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 84px;
+    padding: 8px 2px 7px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #FFF6D0 0%, #FFE68A 100%);
+    text-align: center;
+  }
+  .cd-item span {
+    display: block;
+    font-size: clamp(20px, 6vw, 30px);
+    font-weight: 800;
+    color: #7A5A00;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .cd-item small { font-size: 11px; color: #9A7A10; }
+
+  .enter-btn {
+    margin-top: clamp(22px, 4.5vh, 40px);
+    min-width: 210px;
+    padding: 16px 34px;
+    border-radius: 999px;
+    border: 3px solid #FFE066;
+    background: #fff;
+    color: #B08A00;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    letter-spacing: .06em;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .2s, background .3s, color .3s, border-color .3s;
+  }
+  .enter-btn:active { transform: scale(.97); }
+
+  .enter-btn.ready {
+    border-color: transparent;
+    background: linear-gradient(135deg, #FFE066 0%, #FFB300 100%);
+    color: #4A3B00;
+    font-size: 19px;
+    letter-spacing: .2em;
+    text-indent: .2em;
+    box-shadow: 0 12px 28px rgba(255,179,0,.5);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1);    box-shadow: 0 12px 28px rgba(255,179,0,.5); }
+    50%      { transform: scale(1.04); box-shadow: 0 16px 36px rgba(255,179,0,.7); }
+  }
+    /* ============ 二级页面 ============ */
+  .lv2-card {
+    width: min(400px, 100%);
+    padding: 42px 32px 36px;
+    background: #fff;
+    border: 2px solid #FFEBB0;
+    border-radius: 28px;
+    text-align: center;
+    box-shadow: 0 20px 50px -12px rgba(255,190,0,.4),
+                0 0 0 8px rgba(255,236,170,.35);
+  }
+  .lv2-icon { font-size: 52px; line-height: 1; animation: bob 2.6s ease-in-out infinite; }
+  .lv2-card h2 {
+    margin: 16px 0 10px;
+    font-size: 24px;
+    letter-spacing: .1em;
+    text-indent: .1em;
+    background: linear-gradient(180deg, #FFCC22 0%, #FF9500 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .lv2-card p { font-size: 14px; color: #8B7A35; }
+
+  .btn-ghost {
+    margin-top: 24px;
+    padding: 12px 30px;
+    border-radius: 999px;
+    border: 2px solid #FFE066;
+    background: #fff;
+    color: #B08A00;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .2s, transform .15s;
+  }
+  .btn-ghost:hover { background: #FFF6D6; }
+  .btn-ghost:active { transform: scale(.97); }
+
+  /* ============ 提示条 ============ */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 14%;
+    z-index: 999;
+    padding: 12px 24px;
+    border-radius: 999px;
+    background: rgba(74,59,0,.92);
+    color: #FFE9A8;
+    font-size: 15px;
+    letter-spacing: .08em;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 16px);
+    pointer-events: none;
+    transition: opacity .28s ease, transform .28s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<!-- ==================== 第一屏：身份确认 ==================== -->
+<section class="screen active" id="screen-gate">
+  <div class="gate-card" id="gateCard">
+    <div class="gate-icon">🎁</div>
+    <h1 class="gate-title">身份的确认</h1>
+    <p class="gate-q">我送你的玩偶动物是什么和你的生日时间</p>
+    <p class="gate-example">例：“猫，7.4”</p>
+    <input id="gateInput" type="text" placeholder="请输入你的答案"
+           autocomplete="off" autocorrect="off" spellcheck="false" />
+    <button class="btn-main" id="gateBtn">确认身份</button>
+    <p class="gate-err" id="gateErr"></p>
+  </div>
+</section>
+<!-- ==================== 第二屏：一级页面 ==================== -->
+<section class="screen" id="screen-lv1">
+  <div class="floaties" aria-hidden="true">
+    <span style="--x:5%;  --d:0s;   --s:1.1">🎈</span>
+    <span style="--x:16%; --d:2.4s; --s:.75">✨</span>
+    <span style="--x:27%; --d:4.1s; --s:.9">🎀</span>
+    <span style="--x:38%; --d:1.3s; --s:.8">⭐</span>
+    <span style="--x:50%; --d:5.5s; --s:1">🎂</span>
+    <span style="--x:61%; --d:3.2s; --s:.85">✨</span>
+    <span style="--x:72%; --d:6.6s; --s:.95">🎈</span>
+    <span style="--x:83%; --d:2s;   --s:.8">💛</span>
+    <span style="--x:92%; --d:4.8s; --s:1">🎀</span>
+  </div>
+
+  <div class="lv1-inner">
+    <p class="name">黄婉俊怡</p>
+    <h1 class="big">生日快乐</h1>
+
+    <div class="cd-wrap">
+      <p class="cd-label">距离生日还有</p>
+      <div class="cd-row">
+        <div class="cd-item"><span id="cdD">--</span><small>天</small></div>
+        <div class="cd-item"><span id="cdH">--</span><small>时</small></div>
+        <div class="cd-item"><span id="cdM">--</span><small>分</small></div>
+        <div class="cd-item"><span id="cdS">--</span><small>秒</small></div>
+      </div>
+    </div>
+
+    <button class="enter-btn" id="enterBtn">加载中…</button>
+  </div>
+</section>
+
+<!-- ==================== 第三屏：二级页面 ==================== -->
+<section class="screen" id="screen-lv2">
+  <div class="lv2-card">
+    <div class="lv2-icon">🎊</div>
+    <h2>二级页面</h2>
+    <p>精彩内容正在准备中……</p>
+    <button class="btn-ghost" id="backBtn">返回</button>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<audio id="bgm" src="./bgm.mp3" loop preload="auto"></audio>
+<script>
+(function () {
+  'use strict';
+
+  /* ==================== 页面切换 ==================== */
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  function show(id) {
+    screens.forEach(function (s) {
+      var on = (s.id === id);
+      s.classList.toggle('active', on);
+      if (on) s.scrollTop = 0;
+    });
+  }
+  /* ==================== 身份验证 ==================== */
+  var gateCard  = document.getElementById('gateCard');
+  var gateInput = document.getElementById('gateInput');
+  var gateBtn   = document.getElementById('gateBtn');
+  var gateErr   = document.getElementById('gateErr');
+
+  var ANSWER = '企鹅,12.17';
+
+  // 容错：去空格、全角逗号/句号转半角、去冒号、忽略大小写
+  function normalize(str) {
+    return String(str || '')
+      .replace(/\s+/g, '')
+      .replace(/[，、,]/g, ',')
+      .replace(/[。．·]/g, '.')
+      .replace(/[：:]/g, '')
+      .toLowerCase();
+  }
+
+  function checkGate() {
+    var val = normalize(gateInput.value);
+    var ok  = (val === ANSWER) ||
+              (val.replace(/,/g, '') === ANSWER.replace(/,/g, ''));
+
+    if (ok) {
+      gateErr.textContent = '';
+      show('screen-lv1');
+      startTimers();
+    } else {
+      gateErr.textContent = '答案不对哦，再想想～';
+      gateCard.classList.remove('shake');
+      void gateCard.offsetWidth;   // 强制重排以重播动画
+      gateCard.classList.add('shake');
+      gateInput.focus();
+      gateInput.select();
+    }
+  }
+
+  gateBtn.addEventListener('click', checkGate);
+  gateInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.keyCode === 13) checkGate();
+  });
+  
+if (ok) {
+  gateErr.textContent = '';
+  show('screen-lv1');
+  startTimers();
+  playBgm();
+} else {
+  /* ==================== 一级页面：倒计时 ==================== */
+  var cdD = document.getElementById('cdD');
+  var cdH = document.getElementById('cdH');
+  var cdM = document.getElementById('cdM');
+  var cdS = document.getElementById('cdS');
+  var enterBtn = document.getElementById('enterBtn');
+
+  var UNLOCK_KEY = 'hb_unlock_v2';
+  var unlocked = false;
+  var started  = false;
+  var timerId  = null;
+
+  /* 下一个「星期四 00:00」的时间戳 */
+  function nextThursdayMidnight() {
+    var now = new Date();
+    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    var add = (4 - t.getDay() + 7) % 7;   // 4 = 星期四
+    if (add === 0) add = 7;               // 今天就是周四 → 顺延到下周四
+    t.setDate(t.getDate() + add);
+    return t.getTime();
+  }
+
+  /* 解锁时间点（本地持久化，刷新页面不会重置） */
+  
+/* 今晚 18:56 的时间戳（已过则立即解锁） */
+function nextUnlockTs() {
+  var now = new Date();
+  var t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 56, 0, 0);
+  if (t.getTime() <= Date.now()) {
+    return Date.now(); // 今天 18:56 已过 → 立即解锁
+  }
+  return t.getTime();
+}
+  /* 下一个 12 月 17 日 00:00 */
+  function nextBirthdayTs() {
+    var now = new Date();
+    var y = now.getFullYear();
+    var t = new Date(y, 11, 17, 0, 0, 0, 0).getTime();
+    if (t <= Date.now()) t = new Date(y + 1, 11, 17, 0, 0, 0, 0).getTime();
+    return t;
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+  function startTimers() {
+    if (started) return;
+    started = true;
+
+    var unlockTs = getUnlockTs();
+    var bdayTs   = nextBirthdayTs();
+
+    function render() {
+      var now = Date.now();
+
+      /* --- 中间的生日倒计时 --- */
+      var diff = Math.max(0, bdayTs - now);
+      cdD.textContent = Math.floor(diff / 86400000);
+      cdH.textContent = pad(Math.floor(diff % 86400000 / 3600000));
+      cdM.textContent = pad(Math.floor(diff % 3600000 / 60000));
+      cdS.textContent = pad(Math.floor(diff % 60000 / 1000));
+
+      /* --- 按钮里的倒计时 --- */
+      var left = unlockTs - now;
+      if (left > 0) {
+        var ld = Math.floor(left / 86400000);
+        var lh = pad(Math.floor(left % 86400000 / 3600000));
+        var lm = pad(Math.floor(left % 3600000 / 60000));
+        var ls = pad(Math.floor(left % 60000 / 1000));
+        enterBtn.textContent = '⏳ ' + (ld > 0 ? ld + '天 ' : '') + lh + ':' + lm + ':' + ls;
+      } else if (!unlocked) {
+        unlocked = true;
+        enterBtn.textContent = '进入';
+        enterBtn.classList.add('ready');
+      }
+    }
+
+    render();
+    timerId = setInterval(render, 1000);
+  }
+
+  /* 按钮点击 */
+  enterBtn.addEventListener('click', function () {
+    if (!unlocked) { showToast('别急嘛'); return; }
+    show('screen-lv2');
+  });
+
+  document.getElementById('backBtn').addEventListener('click', function () {
+    show('screen-lv1');
+  });
+
+  /* ==================== 提示条 ==================== */
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('show');
+    }, 1600);
+  }
+
+})();
+</script>
+</body>
+</html>
+```
